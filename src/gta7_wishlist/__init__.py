@@ -22,6 +22,14 @@ from gta7_wishlist.model import (
     load_update,
     load_updates,
 )
+from gta7_wishlist.reactions import (
+    IssueReactions,
+    MergedSignal,
+    ReactionReport,
+    ReactionRow,
+    fetch_reactions,
+    merge_signal,
+)
 from gta7_wishlist.similar import find_duplicates, similarity
 from gta7_wishlist.tally import (
     BALLOT_LENGTH,
@@ -43,8 +51,12 @@ __all__ = [
     "STATUSES",
     "Evidence",
     "IgnoredPick",
+    "IssueReactions",
+    "MergedSignal",
     "Pick",
     "Proposal",
+    "ReactionReport",
+    "ReactionRow",
     "RejectedBallot",
     "Report",
     "Standing",
@@ -53,6 +65,7 @@ __all__ = [
     "Update",
     "Wishlist",
     "WishlistError",
+    "fetch_reactions",
     "filter_since",
     "find_duplicates",
     "load_all",
@@ -60,6 +73,7 @@ __all__ = [
     "load_update",
     "load_updates",
     "load_wishlist",
+    "merge_signal",
     "parse_issue",
     "render_board",
     "render_markdown",

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import json
 import os
 import sys
 import textwrap
@@ -11,9 +12,9 @@ import tomllib
 from collections import Counter
 from dataclasses import replace
 from pathlib import Path
-from typing import IO, Sequence
+from typing import IO, Any, Sequence
 
-from gta7_wishlist import board, intake, mine, watch
+from gta7_wishlist import board, intake, mine, reactions, watch
 from gta7_wishlist.model import (
     CATEGORIES,
     STATUSES,
@@ -84,6 +85,15 @@ def _build_parser() -> argparse.ArgumentParser:
         default=argparse.SUPPRESS,
         help=f"GTA 6 title updates directory (default: ${UPDATES_ENV_VAR} "
         f"or ./{DEFAULT_UPDATES})",
+    )
+
+    ballots = argparse.ArgumentParser(add_help=False)
+    ballots.add_argument(
+        "--wishlists",
+        metavar="DIR",
+        default=argparse.SUPPRESS,
+        help=f"ballots directory (default: ${WISHLISTS_ENV_VAR} "
+        f"or ./{DEFAULT_WISHLISTS})",
     )
 
     parser = argparse.ArgumentParser(
@@ -166,14 +176,7 @@ def _build_parser() -> argparse.ArgumentParser:
     mine_command.set_defaults(handler=_run_mine)
 
     board_command = commands.add_parser(
-        "board", parents=[common], help="the leaderboard built from the ballots"
-    )
-    board_command.add_argument(
-        "--wishlists",
-        metavar="DIR",
-        default=argparse.SUPPRESS,
-        help=f"ballots directory (default: ${WISHLISTS_ENV_VAR} "
-        f"or ./{DEFAULT_WISHLISTS})",
+        "board", parents=[common, ballots], help="the leaderboard built from the ballots"
     )
     board_command.add_argument(
         "--write",
@@ -194,6 +197,22 @@ def _build_parser() -> argparse.ArgumentParser:
         help="list only the changes recorded since that date",
     )
     status_command.set_defaults(handler=_run_status)
+
+    reactions_command = commands.add_parser(
+        "reactions",
+        parents=[common, ballots],
+        help="count the thumbs on the GitHub issues beside the ballots",
+    )
+    reactions_command.add_argument(
+        "--repo",
+        metavar="OWNER/NAME",
+        required=True,
+        help="the GitHub repository whose issues are read",
+    )
+    reactions_command.add_argument(
+        "--json", action="store_true", help="print the counts as JSON"
+    )
+    reactions_command.set_defaults(handler=_run_reactions)
 
     return parser
 
@@ -633,6 +652,26 @@ def _run_status(args: argparse.Namespace, directory: Path, out: IO[str]) -> int:
     return 0
 
 
+def _run_reactions(args: argparse.Namespace, directory: Path, out: IO[str]) -> int:
+    report = reactions.fetch_reactions(args.repo)
+    if report.error:
+        print(report.detail, file=out)
+        return 2
+
+    proposals, _ = _load(directory)
+    wishlists = _resolve_wishlists(getattr(args, "wishlists", None))
+    merged = reactions.merge_signal(
+        board.tally_board(wishlists, proposals), report
+    )
+
+    if args.json:
+        print(json.dumps(_reactions_json(args.repo, report, merged), indent=2), file=out)
+        return 0
+
+    _print_reactions(args.repo, report, merged, out)
+    return 0
+
+
 def _print_status(report: watch.StatusReport, out: IO[str]) -> None:
     counted = (
         len(report.still_open)
@@ -720,6 +759,95 @@ def _print_changes(
             for line in row.note.splitlines():
                 if line.strip():
                     print(f"      {line.strip()}", file=out)
+
+
+def _print_reactions(
+    repo: str,
+    report: reactions.ReactionReport,
+    merged: reactions.MergedSignal,
+    out: IO[str],
+) -> None:
+    issues = "issue" if len(report.issues) == 1 else "issues"
+    pages = "page" if report.pages == 1 else "pages"
+    print(
+        f"{repo}: {len(report.issues)} {issues} labelled {reactions.LABEL}, "
+        f"{report.pages} {pages} read",
+        file=out,
+    )
+    if report.truncated:
+        print(
+            f"warning: stopped after {reactions.MAX_PAGES} pages, "
+            "the issue list is longer than that",
+            file=out,
+        )
+
+    print("", file=out)
+    if not merged.rows:
+        print("no proposal to count the reactions against", file=out)
+    else:
+        id_width = max(max(len(row.id) for row in merged.rows), len("wish"))
+        print(
+            f"{'rank':>4}  {'wish':<{id_width}}  {'points':>6}  {'picks':>5}  "
+            f"{'+1':>4}  {'-1':>4}",
+            file=out,
+        )
+        for row in merged.rows:
+            print(
+                f"{row.rank:>4}  {row.id:<{id_width}}  {row.points:>6}  "
+                f"{row.picks:>5}  {row.thumbs_up:>4}  {row.thumbs_down:>4}",
+                file=out,
+            )
+
+    if not merged.unlinked:
+        return
+
+    print("", file=out)
+    print("Unlinked issues", file=out)
+    for item in merged.unlinked:
+        if item.proposal_id is None:
+            why = "no 'Proposal:' line"
+        else:
+            why = f"names {item.proposal_id}, which is not a proposal id"
+        print(
+            f"  #{item.number}  +{item.thumbs_up} -{item.thumbs_down}  "
+            f"{item.title} ({why})",
+            file=out,
+        )
+
+
+def _reactions_json(
+    repo: str, report: reactions.ReactionReport, merged: reactions.MergedSignal
+) -> dict[str, Any]:
+    return {
+        "repo": repo,
+        "issues": len(report.issues),
+        "pages": report.pages,
+        "truncated": report.truncated,
+        "rows": [
+            {
+                "id": row.id,
+                "title": row.title,
+                "category": row.category,
+                "rank": row.rank,
+                "points": row.points,
+                "picks": row.picks,
+                "thumbs_up": row.thumbs_up,
+                "thumbs_down": row.thumbs_down,
+                "issues": list(row.issues),
+            }
+            for row in merged.rows
+        ],
+        "unlinked": [
+            {
+                "number": item.number,
+                "title": item.title,
+                "thumbs_up": item.thumbs_up,
+                "thumbs_down": item.thumbs_down,
+                "proposal_id": item.proposal_id,
+            }
+            for item in merged.unlinked
+        ],
+    }
 
 
 def _waited(row: watch.Tracked) -> str:
