@@ -107,6 +107,20 @@ Your own ranked list is your ballot. Build it with `gta7 pick`, `gta7 move` and
 `wishlists/<your-handle>.toml`. One file per handle, and regenerate the
 leaderboard with `gta7 board --write` in the same pull request.
 
+## Thumbs on an issue
+
+A thumbs up on an issue is a second signal, reported beside the ballots and
+never mixed into the ranking. For those counts to reach a wish, the issue has
+to name it on one line of its body:
+
+```markdown
+Proposal: mission-replay
+```
+
+`gta7 reactions --repo owner/name` reads every issue labelled `proposal` and
+prints the counts next to the standings; an issue without that line, or with an
+id that is not in `proposals/`, is listed as unlinked.
+
 ## Tests
 
 ```console

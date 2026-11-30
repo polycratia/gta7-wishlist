@@ -34,11 +34,16 @@ What exists today:
 - `gta7_wishlist.watch` - `status_report(proposals, updates)` groups every wish
   into still open, addressed and declined, and `filter_since(report, date)`
   keeps only the updates recorded since a day.
+- `gta7_wishlist.reactions` - `fetch_reactions(repo, transport)` counts the
+  thumbs on the GitHub issues labelled `proposal`, and
+  `merge_signal(tally_result, reactions)` writes those counts beside the
+  standings without touching a rank.
 - `gta7_wishlist.intake` - `parse_issue(title, body)` reads a suggestion filed
   as a GitHub issue into a proposal draft plus every problem found in it, and
   `render_toml(draft)` writes that draft as a proposal file.
 - `gta7_wishlist.cli` - the `gta7` command: `list`, `show`, `check`, `similar`,
-  `categories`, `intake`, `pick`, `drop`, `move`, `mine`, `board` and `status`.
+  `categories`, `intake`, `pick`, `drop`, `move`, `mine`, `board`, `status` and
+  `reactions`.
 - `proposals/` - the first three wishes, each grounded in documented GTA 6
   behaviour at launch.
 - `wishlists/` - two example ballots.
@@ -54,7 +59,9 @@ What exists today:
 Install the package (`pip install -e .`) and the `gta7` command is available.
 Every command reads `./proposals` by default; pass `--dir DIR` or set
 `GTA7_WISHLIST_DIR` to read another directory. `gta7 check` and `gta7 status`
-also read `./updates`; pass `--updates DIR` or set `GTA7_UPDATES_DIR`.
+also read `./updates`; pass `--updates DIR` or set `GTA7_UPDATES_DIR`. `gta7
+board` and `gta7 reactions` read the ballots in `./wishlists`; pass
+`--wishlists DIR` or set `GTA7_WISHLISTS_DIR`.
 
 ```console
 $ gta7 list
@@ -106,8 +113,8 @@ Exit codes: `0` when everything is fine, `1` when `gta7 check` found at least
 one problem (one line per problem, as `path: message`) or `gta7 intake` found a
 problem in an issue, and `2` for a bad argument, a missing directory or file, an
 unknown proposal id, a refused change to your own list, a `--since` that is not
-a date, or a README without a board block. An unknown id prints the closest ids
-it knows.
+a date, a README without a board block, or a GitHub call that did not come back
+with the issue list. An unknown id prints the closest ids it knows.
 
 ## Duplicates
 
@@ -257,6 +264,49 @@ No ballots yet.
 
 Regenerate this with `gta7 board --write` after a ballot is merged.
 <!-- board:end -->
+
+## Thumbs on the issues
+
+A ballot is a ranked list somebody sat down and wrote; a thumbs up on an issue
+is one click from an account nobody checked. Both say something, so the two are
+reported side by side and never mixed. `gta7 reactions --repo owner/name` reads
+every issue labelled `proposal` in a GitHub repository, counts the `+1` and
+`-1` on each one, and prints those counts in two columns beside the standings
+the ballots produced. The ranking stays the one the ballots wrote.
+
+An issue is linked to a wish by a single line in its body:
+
+```markdown
+Proposal: mission-replay
+```
+
+Without that line, or with an id that is not in `proposals/`, the counts belong
+to no wish: the issue is listed apart instead of being guessed at from its
+title.
+
+```console
+$ gta7 reactions --repo polycratia/gta7-wishlist
+polycratia/gta7-wishlist: 3 issues labelled proposal, 1 page read
+
+rank  wish                   points  picks    +1    -1
+   1  mission-replay             25      1    12     1
+   2  pc-at-launch               24      1     4     0
+   3  cheats-before-credits       0      0     0     0
+
+Unlinked issues
+  #41  +7 -0  Bring back the stunt plane (no 'Proposal:' line)
+```
+
+`gta7 reactions --json` prints the same counts as one object: every row with
+its `rank`, `points`, `picks`, `thumbs_up`, `thumbs_down` and the issue numbers
+they came from, plus the unlinked issues.
+
+The call is read-only. Unauthenticated it runs into GitHub's low hourly limit
+per address, so set `GITHUB_TOKEN` to a token with no scopes for the
+authenticated limit; the token is sent as a `Bearer` header and never printed,
+not even in an error message. Each page waits at most 20 seconds, the issue
+list is followed through the `Link` header for at most 10 pages, and a
+rate-limited answer stops with the time the limit resets and exits 2.
 
 ## What a GTA 6 patch already addressed
 
