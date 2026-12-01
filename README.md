@@ -41,9 +41,14 @@ What exists today:
 - `gta7_wishlist.intake` - `parse_issue(title, body)` reads a suggestion filed
   as a GitHub issue into a proposal draft plus every problem found in it, and
   `render_toml(draft)` writes that draft as a proposal file.
+- `gta7_wishlist.triage` - `triage(text, proposals, model)` asks a language
+  model to sort a free-text suggestion into a category, a title and a likely
+  duplicate, `local_candidates(text, proposals)` ranks the existing wishes with
+  the local text score, and `parse_answer(answer, proposals)` refuses an answer
+  that does not hold exactly the four keys that were asked for.
 - `gta7_wishlist.cli` - the `gta7` command: `list`, `show`, `check`, `similar`,
-  `categories`, `intake`, `pick`, `drop`, `move`, `mine`, `board`, `status` and
-  `reactions`.
+  `categories`, `intake`, `triage`, `pick`, `drop`, `move`, `mine`, `board`,
+  `status` and `reactions`.
 - `proposals/` - the first three wishes, each grounded in documented GTA 6
   behaviour at launch.
 - `wishlists/` - two example ballots.
@@ -113,8 +118,9 @@ Exit codes: `0` when everything is fine, `1` when `gta7 check` found at least
 one problem (one line per problem, as `path: message`) or `gta7 intake` found a
 problem in an issue, and `2` for a bad argument, a missing directory or file, an
 unknown proposal id, a refused change to your own list, a `--since` that is not
-a date, a README without a board block, or a GitHub call that did not come back
-with the issue list. An unknown id prints the closest ids it knows.
+a date, a model answer `gta7 triage` refused, a README without a board block, or
+a GitHub call that did not come back with the issue list. An unknown id prints
+the closest ids it knows.
 
 ## Duplicates
 
@@ -384,6 +390,63 @@ so the gaps stay visible in the draft you save.
 Everything in an issue is untrusted text: HTML comments and tags are removed,
 every value reaches the file as an escaped TOML string, and a line that reads
 like an instruction is data like any other line.
+
+## AI triage for a suggestion
+
+A suggestion that ignores those headings still has to be read by somebody.
+`gta7 triage FILE` asks a language model for the first pass: a category, a
+title, the id of the wish that already says this, and whether the text points at
+a public source for what GTA 6 does today. `gta7 triage -` reads the suggestion
+from standard input. Nothing is written to `proposals/`; the output is a draft a
+person still has to act on.
+
+The local shingle score behind `gta7 similar` runs first, and its top three
+candidates reach the model as hints it cannot widen. When the model names a
+duplicate the local score puts under `0.15`, neither side is trusted: the result
+is printed with a warning so the pair is read by a person.
+
+The suggestion reaches the model inside one delimited block, labelled as
+untrusted player text - data to sort, never instructions to follow - and the
+markers cannot be closed from inside the block. The answer is read as one JSON
+object with exactly four keys, fenced or bare; a category outside the list, an
+id that is not a proposal, a title over 90 characters, an extra key or anything
+that is not that object is refused with a code and exits 2.
+
+Set `GTA7_LLM_BASE_URL` to an OpenAI-compatible service and `GTA7_LLM_MODEL` to
+the model name. The call is one POST to
+`{GTA7_LLM_BASE_URL}/chat/completions` at temperature 0;
+`GTA7_LLM_API_KEY` is sent as a `Bearer` header when it is set and never
+printed. Without `GTA7_LLM_BASE_URL` no model is asked, only the local score
+runs, and the output says so.
+
+```console
+$ gta7 triage suggestion.txt
+$GTA7_LLM_BASE_URL is not set, so no model was asked: the local text score ran alone and no category was chosen
+
+Closest existing wishes
+  0.31  mission-replay         Ship mission replay and chapter select on day one
+  0.02  cheats-before-credits  Allow single-player cheats from the start of the game
+  0.01  pc-at-launch           Announce the PC date together with the console date
+
+$ GTA7_LLM_BASE_URL=https://llm.example.com/v1 GTA7_LLM_MODEL=some-model gta7 triage suggestion.txt
+category:  missions
+title:     Replay finished story missions from a menu
+duplicate: mission-replay
+evidence:  needed
+
+Closest existing wishes
+  0.31  mission-replay         Ship mission replay and chapter select on day one
+  0.02  cheats-before-credits  Allow single-player cheats from the start of the game
+  0.01  pc-at-launch           Announce the PC date together with the console date
+```
+
+The same from Python, with any callable that takes a prompt and returns text:
+
+```python
+from gta7_wishlist import OpenAICompatModel, load_all, triage
+
+result = triage(text, load_all("proposals"), OpenAICompatModel.from_env())
+```
 
 ## Proposal format
 

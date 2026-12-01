@@ -19,6 +19,11 @@ problem = "In GTA 6 the radio cuts out whenever a cutscene begins, and the song 
 proposal = "Keep the current station playing under cutscenes so a song is never lost."
 """
 
+SUGGESTION = (
+    "Let me replay a finished story mission from a menu, instead of keeping a "
+    "manual save before every mission, and add a chapter select screen too."
+)
+
 
 def run(*argv, directory=PROPOSALS_DIR):
     out = io.StringIO()
@@ -106,6 +111,30 @@ def test_categories_counts_each_proposal():
     assert counts["platforms"] == "1"
     assert counts["progression"] == "1"
     assert counts["online"] == "0"
+
+
+def test_triage_without_a_base_url_runs_the_local_score_only(tmp_path, monkeypatch):
+    monkeypatch.delenv("GTA7_LLM_BASE_URL", raising=False)
+    path = tmp_path / "suggestion.txt"
+    path.write_text(SUGGESTION, encoding="utf-8")
+
+    code, output = run("triage", str(path))
+
+    assert code == 0
+    assert "GTA7_LLM_BASE_URL" in output
+    assert "mission-replay" in output
+    assert "category:" not in output
+
+
+def test_triage_refuses_an_empty_suggestion(tmp_path, monkeypatch):
+    monkeypatch.delenv("GTA7_LLM_BASE_URL", raising=False)
+    path = tmp_path / "empty.txt"
+    path.write_text("\n\n", encoding="utf-8")
+
+    code, output = run("triage", str(path))
+
+    assert code == 2
+    assert "empty" in output
 
 
 def test_directory_comes_from_the_environment(monkeypatch):

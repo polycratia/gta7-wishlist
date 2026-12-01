@@ -30,6 +30,15 @@ from gta7_wishlist.similar import (
     find_duplicates,
     similarity,
 )
+from gta7_wishlist.triage import (
+    DISPUTE_THRESHOLD,
+    LLM_BASE_URL_ENV,
+    Candidate,
+    OpenAICompatModel,
+    TriageError,
+    local_candidates,
+    triage,
+)
 from gta7_wishlist.validate import validate
 
 DIR_ENV_VAR = "GTA7_WISHLIST_DIR"
@@ -145,6 +154,18 @@ def _build_parser() -> argparse.ArgumentParser:
         "file", metavar="FILE", help="the issue as a file, or - for standard input"
     )
     intake_command.set_defaults(handler=_run_intake, needs_dir=False)
+
+    triage_command = commands.add_parser(
+        "triage",
+        parents=[common],
+        help="sort a free-text suggestion: category, title and likely duplicate",
+    )
+    triage_command.add_argument(
+        "file",
+        metavar="FILE",
+        help="the suggestion as a file, or - for standard input",
+    )
+    triage_command.set_defaults(handler=_run_triage)
 
     pick_command = commands.add_parser(
         "pick", parents=[common, personal], help="add a proposal to your own list"
@@ -275,6 +296,17 @@ def _load_updates(directory: Path) -> tuple[list[Update], list[str]]:
         except tomllib.TOMLDecodeError as error:
             unreadable.append(f"{path}: not readable as TOML ({error})")
     return updates, unreadable
+
+
+def _read_text(name: str, out: IO[str]) -> str | None:
+    if name == "-":
+        return sys.stdin.read()
+    path = Path(name)
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError as error:
+        print(f"{path}: not readable ({error})", file=out)
+        return None
 
 
 def _run_list(args: argparse.Namespace, directory: Path, out: IO[str]) -> int:
@@ -472,15 +504,9 @@ def _run_categories(args: argparse.Namespace, directory: Path, out: IO[str]) -> 
 
 
 def _run_intake(args: argparse.Namespace, directory: Path, out: IO[str]) -> int:
-    if args.file == "-":
-        text = sys.stdin.read()
-    else:
-        path = Path(args.file)
-        try:
-            text = path.read_text(encoding="utf-8")
-        except OSError as error:
-            print(f"{path}: not readable ({error})", file=out)
-            return 2
+    text = _read_text(args.file, out)
+    if text is None:
+        return 2
 
     title, body = intake.split_issue(text)
     draft, problems = intake.parse_issue(title, body)
@@ -493,6 +519,67 @@ def _run_intake(args: argparse.Namespace, directory: Path, out: IO[str]) -> int:
     for problem in problems:
         print(problem, file=out)
     return 1
+
+
+def _run_triage(args: argparse.Namespace, directory: Path, out: IO[str]) -> int:
+    text = _read_text(args.file, out)
+    if text is None:
+        return 2
+    if not text.strip():
+        print("the suggestion is empty, there is nothing to sort", file=out)
+        return 2
+
+    proposals, _ = _load(directory)
+    model = OpenAICompatModel.from_env()
+
+    if model is None:
+        print(
+            f"${LLM_BASE_URL_ENV} is not set, so no model was asked: the local "
+            "text score ran alone and no category was chosen",
+            file=out,
+        )
+        print("", file=out)
+        _print_candidates(local_candidates(text, proposals), out)
+        return 0
+
+    try:
+        result = triage(text, proposals, model)
+    except TriageError as error:
+        print(f"the answer was refused ({error.code}): {error}", file=out)
+        return 2
+
+    print(f"{'category:':<11}{result.category}", file=out)
+    print(f"{'title:':<11}{result.title}", file=out)
+    print(f"{'duplicate:':<11}{result.duplicate_of or 'none'}", file=out)
+    print(
+        f"{'evidence:':<11}"
+        + ("needed" if result.needs_evidence else "named in the text"),
+        file=out,
+    )
+
+    if result.disputed:
+        print("", file=out)
+        print(
+            f"warning: the local score puts {result.duplicate_of} at "
+            f"{result.duplicate_score:.2f}, under {DISPUTE_THRESHOLD:.2f}; read "
+            "the pair before trusting either side",
+            file=out,
+        )
+
+    print("", file=out)
+    _print_candidates(result.candidates, out)
+    return 0
+
+
+def _print_candidates(candidates: Sequence[Candidate], out: IO[str]) -> None:
+    print("Closest existing wishes", file=out)
+    if not candidates:
+        print("  none", file=out)
+        return
+
+    id_width = max(len(row.id) for row in candidates)
+    for row in candidates:
+        print(f"  {row.score:.2f}  {row.id:<{id_width}}  {row.title}", file=out)
 
 
 def _run_pick(args: argparse.Namespace, directory: Path, out: IO[str]) -> int:
