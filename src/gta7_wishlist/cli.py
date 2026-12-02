@@ -15,6 +15,8 @@ from pathlib import Path
 from typing import IO, Any, Sequence
 
 from gta7_wishlist import board, intake, mine, reactions, watch
+from gta7_wishlist.digest import DIGEST_FILE, render_digest_markdown
+from gta7_wishlist.digest import digest as build_digest
 from gta7_wishlist.model import (
     CATEGORIES,
     STATUSES,
@@ -206,6 +208,18 @@ def _build_parser() -> argparse.ArgumentParser:
         "block, both relative to the current directory",
     )
     board_command.set_defaults(handler=_run_board)
+
+    digest_command = commands.add_parser(
+        "digest",
+        parents=[common, ballots, patches],
+        help="one short report built from the whole wishlist",
+    )
+    digest_command.add_argument(
+        "--write",
+        action="store_true",
+        help=f"write {DIGEST_FILE}, relative to the current directory",
+    )
+    digest_command.set_defaults(handler=_run_digest)
 
     status_command = commands.add_parser(
         "status",
@@ -710,6 +724,27 @@ def _run_board(args: argparse.Namespace, directory: Path, out: IO[str]) -> int:
 
     readme.write_text(board.write_block(text, rendered), encoding="utf-8")
     print(f"replaced the board block in {readme}", file=out)
+    return 0
+
+
+def _run_digest(args: argparse.Namespace, directory: Path, out: IO[str]) -> int:
+    proposals, _ = _load(directory)
+    updates, _ = _load_updates(_resolve_updates(getattr(args, "updates", None)))
+    wishlists = _resolve_wishlists(getattr(args, "wishlists", None))
+
+    result = build_digest(
+        proposals, board.tally_board(wishlists, proposals), updates
+    )
+    rendered = render_digest_markdown(result)
+
+    if not args.write:
+        print(rendered, end="", file=out)
+        return 0
+
+    doc = Path(DIGEST_FILE)
+    doc.parent.mkdir(parents=True, exist_ok=True)
+    doc.write_text(rendered, encoding="utf-8")
+    print(f"wrote {doc}", file=out)
     return 0
 
 

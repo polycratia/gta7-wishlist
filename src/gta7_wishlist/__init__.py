@@ -1,6 +1,16 @@
 """Community wishlist for the next Grand Theft Auto, grounded in GTA 6 evidence."""
 
 from gta7_wishlist.board import render_board, tally_board
+from gta7_wishlist.digest import (
+    AddressedWish,
+    Dated,
+    Digest,
+    Ranked,
+    Summary,
+    digest,
+    render_digest_markdown,
+    summarize,
+)
 from gta7_wishlist.intake import parse_issue, render_toml, slugify, split_issue
 from gta7_wishlist.mine import (
     MAX_PICKS,
@@ -61,7 +71,10 @@ __all__ = [
     "CATEGORIES",
     "MAX_PICKS",
     "STATUSES",
+    "AddressedWish",
     "Candidate",
+    "Dated",
+    "Digest",
     "EchoModel",
     "Evidence",
     "IgnoredPick",
@@ -70,12 +83,14 @@ __all__ = [
     "OpenAICompatModel",
     "Pick",
     "Proposal",
+    "Ranked",
     "ReactionReport",
     "ReactionRow",
     "RejectedBallot",
     "Report",
     "Standing",
     "StatusReport",
+    "Summary",
     "Tracked",
     "TriageAnswer",
     "TriageError",
@@ -84,6 +99,7 @@ __all__ = [
     "Wishlist",
     "WishlistError",
     "build_prompt",
+    "digest",
     "fetch_reactions",
     "filter_since",
     "find_duplicates",
@@ -97,6 +113,7 @@ __all__ = [
     "parse_answer",
     "parse_issue",
     "render_board",
+    "render_digest_markdown",
     "render_markdown",
     "render_toml",
     "save_wishlist",
@@ -104,6 +121,7 @@ __all__ = [
     "slugify",
     "split_issue",
     "status_report",
+    "summarize",
     "tally",
     "tally_board",
     "triage",
