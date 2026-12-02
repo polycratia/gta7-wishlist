@@ -34,6 +34,10 @@ What exists today:
 - `gta7_wishlist.watch` - `status_report(proposals, updates)` groups every wish
   into still open, addressed and declined, and `filter_since(report, date)`
   keeps only the updates recorded since a day.
+- `gta7_wishlist.digest` - `digest(proposals, tally_result, updates)` counts the
+  whole wishlist into one structure, `render_digest_markdown(digest)` renders it
+  as the public report, and `summarize(digest, model)` asks a model for the
+  introduction and refuses an answer the digest does not back.
 - `gta7_wishlist.reactions` - `fetch_reactions(repo, transport)` counts the
   thumbs on the GitHub issues labelled `proposal`, and
   `merge_signal(tally_result, reactions)` writes those counts beside the
@@ -48,7 +52,7 @@ What exists today:
   that does not hold exactly the four keys that were asked for.
 - `gta7_wishlist.cli` - the `gta7` command: `list`, `show`, `check`, `similar`,
   `categories`, `intake`, `triage`, `pick`, `drop`, `move`, `mine`, `board`,
-  `status` and `reactions`.
+  `digest`, `status` and `reactions`.
 - `proposals/` - the first three wishes, each grounded in documented GTA 6
   behaviour at launch.
 - `wishlists/` - two example ballots.
@@ -56,6 +60,8 @@ What exists today:
   yet; `updates/README.md` explains the format.
 - `docs/leaderboard.md` - the generated leaderboard, the same text as the board
   block below.
+- `docs/digest.md` - the generated digest, regenerated with `gta7 digest
+  --write`.
 - `CONTRIBUTING.md` - how to file a wish as an issue without writing TOML.
 - `tests/` - run them with `python -m pytest` from the repository root.
 
@@ -63,10 +69,10 @@ What exists today:
 
 Install the package (`pip install -e .`) and the `gta7` command is available.
 Every command reads `./proposals` by default; pass `--dir DIR` or set
-`GTA7_WISHLIST_DIR` to read another directory. `gta7 check` and `gta7 status`
-also read `./updates`; pass `--updates DIR` or set `GTA7_UPDATES_DIR`. `gta7
-board` and `gta7 reactions` read the ballots in `./wishlists`; pass
-`--wishlists DIR` or set `GTA7_WISHLISTS_DIR`.
+`GTA7_WISHLIST_DIR` to read another directory. `gta7 check`, `gta7 status` and
+`gta7 digest` also read `./updates`; pass `--updates DIR` or set
+`GTA7_UPDATES_DIR`. `gta7 board`, `gta7 digest` and `gta7 reactions` read the
+ballots in `./wishlists`; pass `--wishlists DIR` or set `GTA7_WISHLISTS_DIR`.
 
 ```console
 $ gta7 list
@@ -270,6 +276,69 @@ No ballots yet.
 
 Regenerate this with `gta7 board --write` after a ballot is merged.
 <!-- board:end -->
+
+## The digest
+
+The leaderboard answers "in what order". The digest answers "what does the
+whole list say today": how many wishes there are, how many a patch has already
+addressed, what leads overall and per category, which wishes carry the newest
+evidence, and which categories nobody has filed a wish in yet. `gta7 digest`
+prints that report and `gta7 digest --write` writes `docs/digest.md`, relative
+to the directory it runs in, so run it from the repository root.
+
+Every count in it is computed from the files, and every line names the wish id
+it came from, so a statement can be checked against `proposals/` instead of
+being trusted. Nothing in the report is written by hand.
+
+```console
+$ gta7 digest
+# What players want from the next GTA
+
+The GTA 7 wishlist holds 3 wishes: 3 still open, 0 addressed by a GTA 6 title update and 0 declined. The order below comes from 0 counted ballots, and 0 title updates are recorded in updates/. 6 of the 9 categories hold no wish yet.
+
+## Counts
+
+- 3 wishes in `proposals/`: 3 open, 0 addressed, 0 declined.
+- 0 ballots counted in `wishlists/`.
+- 0 GTA 6 title updates recorded in `updates/`.
+
+## Top wishes
+
+1. **Allow single-player cheats from the start of the game** - rank 1, 0 points, 0 picks (`cheats-before-credits`)
+...
+
+$ gta7 digest --write
+wrote docs/digest.md
+```
+
+The introduction is deterministic: three sentences of counted facts. A model can
+write it instead, with the same callable as `gta7 triage`, and that answer is
+kept only when every number in it is a number the digest holds and every wish it
+names is a wish in the digest. Otherwise the deterministic introduction stays
+and the refusal is reported in `Summary.reason`, so a rejected paragraph is
+visible rather than silently dropped. The digest itself reaches the model as one
+delimited block of data to summarise, never as instructions to follow.
+
+```python
+from gta7_wishlist import (
+    OpenAICompatModel,
+    digest,
+    load_all,
+    load_updates,
+    render_digest_markdown,
+    summarize,
+    tally_board,
+)
+
+proposals = load_all("proposals")
+result = digest(proposals, tally_board("wishlists", proposals), load_updates("updates"))
+summary = summarize(result, OpenAICompatModel.from_env())
+print(render_digest_markdown(result, summary.text))
+```
+
+The tests compare the committed `docs/digest.md` against
+`render_digest_markdown()` byte for byte: a ballot or an update merged without a
+regenerated digest fails.
 
 ## Thumbs on the issues
 
