@@ -17,6 +17,13 @@ from typing import IO, Any, Sequence
 from gta7_wishlist import board, intake, mine, reactions, watch
 from gta7_wishlist.digest import DIGEST_FILE, render_digest_markdown
 from gta7_wishlist.digest import digest as build_digest
+from gta7_wishlist.export import (
+    JSON_FILE,
+    LLMS_FILE,
+    export_json,
+    export_llms_txt,
+    render_json,
+)
 from gta7_wishlist.model import (
     CATEGORIES,
     STATUSES,
@@ -220,6 +227,19 @@ def _build_parser() -> argparse.ArgumentParser:
         help=f"write {DIGEST_FILE}, relative to the current directory",
     )
     digest_command.set_defaults(handler=_run_digest)
+
+    export_command = commands.add_parser(
+        "export",
+        parents=[common, ballots, patches],
+        help="the wishlist as a JSON feed and an llms.txt index",
+    )
+    export_command.add_argument(
+        "--write",
+        action="store_true",
+        help=f"write {JSON_FILE} and {LLMS_FILE}, both relative to the "
+        "current directory",
+    )
+    export_command.set_defaults(handler=_run_export)
 
     status_command = commands.add_parser(
         "status",
@@ -745,6 +765,26 @@ def _run_digest(args: argparse.Namespace, directory: Path, out: IO[str]) -> int:
     doc.parent.mkdir(parents=True, exist_ok=True)
     doc.write_text(rendered, encoding="utf-8")
     print(f"wrote {doc}", file=out)
+    return 0
+
+
+def _run_export(args: argparse.Namespace, directory: Path, out: IO[str]) -> int:
+    proposals, _ = _load(directory)
+    updates, _ = _load_updates(_resolve_updates(getattr(args, "updates", None)))
+    wishlists = _resolve_wishlists(getattr(args, "wishlists", None))
+
+    result = board.tally_board(wishlists, proposals)
+    feed = render_json(export_json(proposals, result, updates))
+
+    if not args.write:
+        print(feed, end="", file=out)
+        return 0
+
+    for name, text in ((JSON_FILE, feed), (LLMS_FILE, export_llms_txt(proposals))):
+        doc = Path(name)
+        doc.parent.mkdir(parents=True, exist_ok=True)
+        doc.write_text(text, encoding="utf-8")
+        print(f"wrote {doc}", file=out)
     return 0
 
 
