@@ -1,0 +1,21 @@
+# GTA 7 Wishlist
+
+> Community wishlist for the next Grand Theft Auto, grounded in evidence from GTA 6.
+
+One wish lives in one TOML file under proposals/, and every wish names a public source for the GTA 6 behaviour it describes. Each line below links the file that holds the full text: the problem, the proposal, the evidence and the status. data/wishlist.json carries the same list as a machine-readable feed, with the vote tally and the GTA 6 title update that addressed a wish when one did. Both files are generated from the repository, so neither is written by hand.
+
+Unofficial fan project, not affiliated with or endorsed by Rockstar Games or Take-Two Interactive. Grand Theft Auto and GTA are their trademarks. No next game has been announced, and nothing here is a prediction.
+
+## missions
+
+- [Ship mission replay and chapter select on day one](proposals/mission-replay.toml): GTA 6 shipped without a mission replay option and without a chapter select screen.
+
+## platforms
+
+- [Announce the PC date together with the console date](proposals/pc-at-launch.toml): GTA 6 launched on PlayStation 5 and Xbox Series X|S on 19 November 2026.
+
+## progression
+
+- [Allow single-player cheats from the start of the game](proposals/cheats-before-credits.toml): In GTA 6 cheats cannot be used when a new game begins.
+
+Regenerate this with `gta7 export --write`.
