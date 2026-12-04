@@ -38,6 +38,11 @@ What exists today:
   whole wishlist into one structure, `render_digest_markdown(digest)` renders it
   as the public report, and `summarize(digest, model)` asks a model for the
   introduction and refuses an answer the digest does not back.
+- `gta7_wishlist.export` - `export_json(proposals, tally_result, updates)`
+  builds the feed as one stable document and `render_json(document)` writes it
+  as the text in `data/wishlist.json`, while `export_llms_txt(proposals)` writes
+  the `llms.txt` index. Neither document holds a timestamp, so the same wishlist
+  renders to the same bytes.
 - `gta7_wishlist.reactions` - `fetch_reactions(repo, transport)` counts the
   thumbs on the GitHub issues labelled `proposal`, and
   `merge_signal(tally_result, reactions)` writes those counts beside the
@@ -52,7 +57,7 @@ What exists today:
   that does not hold exactly the four keys that were asked for.
 - `gta7_wishlist.cli` - the `gta7` command: `list`, `show`, `check`, `similar`,
   `categories`, `intake`, `triage`, `pick`, `drop`, `move`, `mine`, `board`,
-  `digest`, `status` and `reactions`.
+  `digest`, `export`, `status` and `reactions`.
 - `proposals/` - the first three wishes, each grounded in documented GTA 6
   behaviour at launch.
 - `wishlists/` - two example ballots.
@@ -62,6 +67,8 @@ What exists today:
   block below.
 - `docs/digest.md` - the generated digest, regenerated with `gta7 digest
   --write`.
+- `data/wishlist.json` - the generated JSON feed, and `llms.txt` - the generated
+  index for AI assistants. Both are regenerated with `gta7 export --write`.
 - `CONTRIBUTING.md` - how to file a wish as an issue without writing TOML.
 - `tests/` - run them with `python -m pytest` from the repository root.
 
@@ -69,10 +76,11 @@ What exists today:
 
 Install the package (`pip install -e .`) and the `gta7` command is available.
 Every command reads `./proposals` by default; pass `--dir DIR` or set
-`GTA7_WISHLIST_DIR` to read another directory. `gta7 check`, `gta7 status` and
-`gta7 digest` also read `./updates`; pass `--updates DIR` or set
-`GTA7_UPDATES_DIR`. `gta7 board`, `gta7 digest` and `gta7 reactions` read the
-ballots in `./wishlists`; pass `--wishlists DIR` or set `GTA7_WISHLISTS_DIR`.
+`GTA7_WISHLIST_DIR` to read another directory. `gta7 check`, `gta7 status`,
+`gta7 digest` and `gta7 export` also read `./updates`; pass `--updates DIR` or
+set `GTA7_UPDATES_DIR`. `gta7 board`, `gta7 digest`, `gta7 export` and `gta7
+reactions` read the ballots in `./wishlists`; pass `--wishlists DIR` or set
+`GTA7_WISHLISTS_DIR`.
 
 ```console
 $ gta7 list
@@ -339,6 +347,62 @@ print(render_digest_markdown(result, summary.text))
 The tests compare the committed `docs/digest.md` against
 `render_digest_markdown()` byte for byte: a ballot or an update merged without a
 regenerated digest fails.
+
+## The feed and llms.txt
+
+The leaderboard and the digest are written for people. `data/wishlist.json` and
+`llms.txt` are written for programs: the first carries the whole list as a
+machine-readable feed, the second is a short Markdown index an assistant can
+read before it quotes this list. `gta7 export` prints the feed and `gta7 export
+--write` writes both files, relative to the directory it runs in, so run it from
+the repository root.
+
+The feed holds a fixed set of keys in a fixed order, its rows are sorted by rank
+and then by id, and no timestamp is written anywhere in it, so the same wishlist
+renders to the same bytes and a regenerated copy shows a real change instead of
+the moment it ran. Every text reaches both documents as a single line, and an
+`addressed_by` that names no file in `updates/` is dropped: an update nobody
+recorded is not evidence, so the feed does not repeat the claim.
+
+```console
+$ gta7 export
+{
+  "schema": 1,
+  "generated_from": {
+    "proposals": 3,
+    "ballots": 0
+  },
+  "proposals": [
+    {
+      "id": "cheats-before-credits",
+      "title": "Allow single-player cheats from the start of the game",
+      "category": "progression",
+      "status": "open",
+      ...
+      "picks": 0,
+      "points": 0,
+      "rank": 1,
+      "addressed_by": null
+    },
+...
+
+$ gta7 export --write
+wrote data/wishlist.json
+wrote llms.txt
+```
+
+`llms.txt` describes the project in one paragraph, repeats the disclaimer, and
+then lists one line per wish grouped by category, each line linking the file
+that holds the full text:
+
+```markdown
+## missions
+
+- [Ship mission replay and chapter select on day one](proposals/mission-replay.toml): GTA 6 shipped without a mission replay option and without a chapter select screen.
+```
+
+The tests compare both committed files against the generated ones byte for
+byte: a wish, a ballot or an update merged without a regenerated feed fails.
 
 ## Thumbs on the issues
 
