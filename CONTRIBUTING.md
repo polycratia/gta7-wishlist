@@ -5,10 +5,25 @@ wish has to be grounded in what GTA 6 does today. That is the one hard rule: a
 wish without evidence is a fantasy, and a list of fantasies is not worth
 reading.
 
+[docs/faq.md](docs/faq.md) holds the short answers - whether GTA 7 is announced,
+what players want most, how voting works. This file is the long version.
+
+## Two ways to add a wish
+
+**A pull request.** Add one file at `proposals/<id>.toml` in the format the
+README documents. The id is kebab-case and matches the file name without the
+`.toml` suffix, and one wish lives in one file.
+
+**An issue.** You do not have to touch a TOML file to be heard. Open an issue,
+put the wish in the issue title, and use the body format below; a maintainer
+reads it into a proposal draft with `gta7 intake`.
+
+Either way the wish needs evidence, and either way it is scored against the
+wishes that already exist before it is merged.
+
 ## File a wish without writing TOML
 
-You do not have to touch a TOML file to suggest a wish. Open an issue, put the
-wish in the issue title, and copy this into the body:
+Open an issue, put the wish in the issue title, and copy this into the body:
 
 ```markdown
 ### What GTA 6 does today
@@ -89,23 +104,60 @@ the text reaches the file only as escaped TOML strings, and a line that reads
 like an instruction is data like any other line.
 
 Save a clean draft as `proposals/<id>.toml`, where the id is the one in the
-first line of the output, and then run:
+first line of the output.
+
+## What counts as evidence
+
+Evidence is a public page that shows how GTA 6 behaves today: an official
+Rockstar Games page or newswire post, a platform store page, the patch notes of
+a title update, or a published article or video that documents the behaviour.
+One link is enough, and a second helps when two sources disagree on a detail.
+
+What does not count:
+
+- Leaks, and anything from a build that is not released.
+- Datamined files: extracted scripts, unused assets, strings pulled out of the
+  game data.
+- Private screenshots of other people - a direct message, a closed channel,
+  somebody's unpublished clip. If a reader cannot open it, it is not evidence.
+- A page that holds only an opinion about the game, with nothing in it about
+  what the game actually does.
+
+Every url has to be public and `https`, and `checked_on` is the day you last
+looked at the page. For a file in `updates/`, only official sources count: a
+Rockstar Games newswire post or the patch notes on a platform store page.
+
+## How duplicates are handled
+
+Two people filing the same wish split the votes, so a near-duplicate is closed
+instead of merged. Score your wish against the ones that exist first:
 
 ```console
-$ gta7 similar <id>
-$ gta7 check
+$ gta7 similar mission-replay
+0.54  replay-finished-missions  Replay finished story missions from a menu  (possible duplicate)
 ```
 
-`gta7 similar` matters because two people filing the same wish split the votes:
-if an existing wish scores close, edit that file instead of adding a second
-one. `gta7 check` has to pass before a wish is merged.
+`gta7 check` compares every pair and prints a warning at or above `0.45`, and
+`gta7 check --strict` turns that warning into a failure. When an existing wish
+scores close, edit that file instead of adding a second one: a sentence added to
+the wish that already exists keeps the votes it has.
 
-## Vote
+Two wishes that read alike but ask for different things declare each other with
+`not_duplicate_of`, and the declaration has to exist on both sides or
+`gta7 check` reports it as a problem.
+
+## Add your ballot
 
 Your own ranked list is your ballot. Build it with `gta7 pick`, `gta7 move` and
 `gta7 drop`, then open a pull request that adds it as
-`wishlists/<your-handle>.toml`. One file per handle, and regenerate the
-leaderboard with `gta7 board --write` in the same pull request.
+`wishlists/<your-handle>.toml`. The file name is your GitHub handle and there is
+one file per handle: nothing proves a handle belongs to a player, so this is a
+poll of the people who sent a file, not a measurement of what every GTA 6
+player wants.
+
+Ranks run `1..n` with no gaps and no repeats, a ballot holds at most 25 picks,
+and rank 1 is worth 25 points down to 1 point for rank 25. One gap, one repeat,
+or a handle that does not match the file name rejects the whole file.
 
 ## Thumbs on an issue
 
@@ -121,8 +173,25 @@ Proposal: mission-replay
 prints the counts next to the standings; an issue without that line, or with an
 id that is not in `proposals/`, is listed as unlinked.
 
-## Tests
+## Before you open a pull request
+
+Run these from the repository root, after `pip install -e .`:
 
 ```console
-$ python -m pytest
+$ gta7 check --strict
+$ pytest -q
+$ gta7 board --write
+$ gta7 export --write
 ```
+
+- `gta7 check --strict` reports every format problem and fails on a possible
+  duplicate pair.
+- `pytest -q` runs the tests, including the ones that compare the generated
+  documents against the committed copies.
+- `gta7 board --write` rewrites `docs/leaderboard.md` and the board block in
+  the README.
+- `gta7 export --write` rewrites `data/wishlist.json` and `llms.txt`.
+
+A ballot or a title update also changes the generated reports, so run
+`gta7 digest --write` and rewrite `docs/faq.md` with `render_faq()` when the
+counts behind `docs/digest.md` or `docs/faq.md` change.
