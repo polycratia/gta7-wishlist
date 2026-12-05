@@ -12,6 +12,7 @@ from gta7_wishlist.digest import (
     summarize,
 )
 from gta7_wishlist.export import export_json, export_llms_txt, render_json
+from gta7_wishlist.faq import render_faq
 from gta7_wishlist.intake import parse_issue, render_toml, slugify, split_issue
 from gta7_wishlist.mine import (
     MAX_PICKS,
@@ -117,6 +118,7 @@ __all__ = [
     "parse_issue",
     "render_board",
     "render_digest_markdown",
+    "render_faq",
     "render_json",
     "render_markdown",
     "render_toml",

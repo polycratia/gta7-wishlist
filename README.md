@@ -12,6 +12,10 @@ reports everything that does not meet the format. From that shared list you can
 build, rank and share a wishlist of your own, and send it in as a ballot. Once
 GTA 6 changes, a title update file can move a wish off the list.
 
+New here: [docs/faq.md](docs/faq.md) has the short answers, and
+[CONTRIBUTING.md](CONTRIBUTING.md) is the long version - how to add a wish with
+evidence, how to send a ballot, and what to run before a pull request.
+
 ## Status
 
 What exists today:
@@ -43,6 +47,9 @@ What exists today:
   as the text in `data/wishlist.json`, while `export_llms_txt(proposals)` writes
   the `llms.txt` index. Neither document holds a timestamp, so the same wishlist
   renders to the same bytes.
+- `gta7_wishlist.faq` - `render_faq(proposals, tally_result)` writes the FAQ,
+  with the counted answers taken from the proposals and the ballots instead of
+  being kept up to date by hand.
 - `gta7_wishlist.reactions` - `fetch_reactions(repo, transport)` counts the
   thumbs on the GitHub issues labelled `proposal`, and
   `merge_signal(tally_result, reactions)` writes those counts beside the
@@ -67,9 +74,12 @@ What exists today:
   block below.
 - `docs/digest.md` - the generated digest, regenerated with `gta7 digest
   --write`.
+- `docs/faq.md` - the generated FAQ, rewritten with `render_faq()`.
 - `data/wishlist.json` - the generated JSON feed, and `llms.txt` - the generated
   index for AI assistants. Both are regenerated with `gta7 export --write`.
-- `CONTRIBUTING.md` - how to file a wish as an issue without writing TOML.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) - the contributor guide: the two ways to
+  add a wish, what counts as evidence, and the commands to run before a pull
+  request.
 - `tests/` - run them with `python -m pytest` from the repository root.
 
 ## Command line
@@ -638,6 +648,29 @@ checked_on = "2026-11-20"
   date, even if the PC version ships later.
 
 All three are `open`: nothing about them has changed since launch.
+
+## Questions, and how to add a wish
+
+[docs/faq.md](docs/faq.md) holds the short answers: whether GTA 7 is announced,
+what players want most today, how to vote, and what happens to a wish once a
+GTA 6 title update addresses it. It is generated too -
+`render_faq(proposals, tally_result)` builds it from the files in this
+repository and the tests compare the committed copy against that function byte
+for byte - so the top five it names are the five the ballots named, and an
+answer cannot drift away from the data behind it.
+
+[CONTRIBUTING.md](CONTRIBUTING.md) is the long version: the two ways to add a
+wish (a pull request adding `proposals/<id>.toml`, or an issue in the documented
+format), how to send your ballot as `wishlists/<handle>.toml`, what counts as
+evidence and what does not, how a near-duplicate is handled, and the commands to
+run from the repository root before you open a pull request:
+
+```console
+$ gta7 check --strict
+$ pytest -q
+$ gta7 board --write
+$ gta7 export --write
+```
 
 ## Rules
 
