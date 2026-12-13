@@ -137,6 +137,37 @@ def test_triage_refuses_an_empty_suggestion(tmp_path, monkeypatch):
     assert "empty" in output
 
 
+def test_recheck_passes_with_a_wide_window():
+    code, output = run("recheck", "--max-age", "100000")
+
+    assert code == 0
+    assert "3 fresh" in output
+    assert "Every open wish was checked inside the window." in output
+
+
+def test_recheck_lists_the_wishes_to_look_at_again():
+    code, output = run("recheck", "--max-age", "0")
+
+    assert code == 0
+    assert "3 to re-check" in output
+    assert "To re-check" in output
+    assert "mission-replay" in output
+    assert "https://www.pcgamer.com/no-gta-6-pc-release-announced" in output
+
+
+def test_recheck_strict_exits_1():
+    code, _ = run("recheck", "--max-age", "0", "--strict")
+
+    assert code == 1
+
+
+def test_recheck_refuses_a_negative_window():
+    code, output = run("recheck", "--max-age", "-1")
+
+    assert code == 2
+    assert "--max-age" in output
+
+
 def test_directory_comes_from_the_environment(monkeypatch):
     monkeypatch.setenv("GTA7_WISHLIST_DIR", str(PROPOSALS_DIR))
     out = io.StringIO()

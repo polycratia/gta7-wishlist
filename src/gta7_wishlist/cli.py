@@ -14,7 +14,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import IO, Any, Sequence
 
-from gta7_wishlist import board, intake, mine, reactions, watch
+from gta7_wishlist import board, freshness, intake, mine, reactions, watch
 from gta7_wishlist.digest import DIGEST_FILE, render_digest_markdown
 from gta7_wishlist.digest import digest as build_digest
 from gta7_wishlist.export import (
@@ -252,6 +252,24 @@ def _build_parser() -> argparse.ArgumentParser:
         help="list only the changes recorded since that date",
     )
     status_command.set_defaults(handler=_run_status)
+
+    recheck_command = commands.add_parser(
+        "recheck",
+        parents=[common],
+        help="which open wishes carry evidence nobody has looked at lately",
+    )
+    recheck_command.add_argument(
+        "--max-age",
+        metavar="DAYS",
+        type=int,
+        default=freshness.DEFAULT_MAX_AGE,
+        help="how long evidence stays fresh "
+        f"(default: {freshness.DEFAULT_MAX_AGE} days)",
+    )
+    recheck_command.add_argument(
+        "--strict", action="store_true", help="exit 1 when a wish needs another look"
+    )
+    recheck_command.set_defaults(handler=_run_recheck)
 
     reactions_command = commands.add_parser(
         "reactions",
@@ -812,6 +830,52 @@ def _run_status(args: argparse.Namespace, directory: Path, out: IO[str]) -> int:
 
     _print_changes(watch.filter_since(report, moment), args.since, out)
     return 0
+
+
+def _run_recheck(args: argparse.Namespace, directory: Path, out: IO[str]) -> int:
+    if args.max_age < 0:
+        print(f"--max-age takes a number of days, got {args.max_age}", file=out)
+        return 2
+
+    proposals, _ = _load(directory)
+    report = freshness.review(proposals, max_age=args.max_age)
+
+    counted = len(report.fresh) + len(report.stale) + len(report.undated)
+    label = "open wish" if counted == 1 else "open wishes"
+    print(
+        f"{counted} {label} read against a {report.max_age} day window: "
+        f"{len(report.fresh)} fresh, {len(report.stale)} to re-check, "
+        f"{len(report.undated)} with no dated evidence",
+        file=out,
+    )
+    if report.settled:
+        settled = "wish" if report.settled == 1 else "wishes"
+        print(f"{report.settled} addressed or declined {settled} left out", file=out)
+
+    for heading, rows in (
+        ("To re-check", report.stale),
+        ("No dated evidence", report.undated),
+    ):
+        if not rows:
+            continue
+        print("", file=out)
+        print(heading, file=out)
+        for row in rows:
+            print(f"  {row.id}  {row.category}  {row.title}", file=out)
+            if row.checked_on:
+                print(
+                    f"      last checked {row.checked_on}, {_days(row.age)} ago",
+                    file=out,
+                )
+            for url in row.urls:
+                print(f"      {url}", file=out)
+
+    if not report.stale and not report.undated:
+        print("", file=out)
+        print("Every open wish was checked inside the window.", file=out)
+        return 0
+
+    return 1 if args.strict else 0
 
 
 def _run_reactions(args: argparse.Namespace, directory: Path, out: IO[str]) -> int:
