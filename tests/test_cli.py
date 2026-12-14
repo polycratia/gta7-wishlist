@@ -113,6 +113,29 @@ def test_categories_counts_each_proposal():
     assert counts["online"] == "0"
 
 
+def test_search_finds_the_wish_that_holds_the_words():
+    code, output = run("search", "mission", "replay")
+
+    assert code == 0
+    assert output.startswith("1 wish matches")
+    assert "mission-replay" in output
+    assert "title" in output
+
+
+def test_search_requires_every_word():
+    code, output = run("search", "replay", "helicopter")
+
+    assert code == 0
+    assert "no wish matches" in output
+
+
+def test_search_refuses_an_empty_text():
+    code, output = run("search", "")
+
+    assert code == 2
+    assert "empty" in output
+
+
 def test_triage_without_a_base_url_runs_the_local_score_only(tmp_path, monkeypatch):
     monkeypatch.delenv("GTA7_LLM_BASE_URL", raising=False)
     path = tmp_path / "suggestion.txt"

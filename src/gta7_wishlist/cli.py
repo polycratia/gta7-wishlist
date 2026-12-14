@@ -33,6 +33,7 @@ from gta7_wishlist.model import (
     load_proposal,
     load_update,
 )
+from gta7_wishlist.search import search, terms
 from gta7_wishlist.similar import (
     DEFAULT_THRESHOLD,
     declared_different,
@@ -150,6 +151,16 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     similar_command.add_argument("id", help="proposal id, as in the file name")
     similar_command.set_defaults(handler=_run_similar)
+
+    search_command = commands.add_parser(
+        "search",
+        parents=[common],
+        help="the wishes whose text holds every word you give",
+    )
+    search_command.add_argument(
+        "text", metavar="WORD", nargs="+", help="the words to look for"
+    )
+    search_command.set_defaults(handler=_run_search)
 
     categories_command = commands.add_parser(
         "categories", parents=[common], help="every category with its count"
@@ -540,6 +551,30 @@ def _run_similar(args: argparse.Namespace, directory: Path, out: IO[str]) -> int
             f"{score:.2f}  {str(other.id):<{id_width}}  {other.title}{note}",
             file=out,
         )
+    return 0
+
+
+def _run_search(args: argparse.Namespace, directory: Path, out: IO[str]) -> int:
+    query = " ".join(args.text)
+    if not terms(query):
+        print("the search text is empty, there is nothing to look for", file=out)
+        return 2
+
+    proposals, _ = _load(directory)
+    matches = search(proposals, query)
+    if not matches:
+        print(f"no wish matches {query!r}", file=out)
+        return 0
+
+    label = "wish" if len(matches) == 1 else "wishes"
+    verb = "matches" if len(matches) == 1 else "match"
+    print(f"{len(matches)} {label} {verb} {query!r}", file=out)
+
+    for row in matches:
+        print("", file=out)
+        print(f"{row.id}  {row.category}  {row.status}  score {row.score}", file=out)
+        for hit in row.hits:
+            print(f"  {hit.field:<9}{hit.snippet}", file=out)
     return 0
 
 

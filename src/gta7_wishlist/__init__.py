@@ -43,6 +43,7 @@ from gta7_wishlist.reactions import (
     fetch_reactions,
     merge_signal,
 )
+from gta7_wishlist.search import Hit, Match, search
 from gta7_wishlist.similar import find_duplicates, similarity
 from gta7_wishlist.tally import (
     BALLOT_LENGTH,
@@ -83,8 +84,10 @@ __all__ = [
     "EchoModel",
     "Evidence",
     "FreshnessReport",
+    "Hit",
     "IgnoredPick",
     "IssueReactions",
+    "Match",
     "MergedSignal",
     "OpenAICompatModel",
     "Pick",
@@ -128,6 +131,7 @@ __all__ = [
     "render_toml",
     "review",
     "save_wishlist",
+    "search",
     "similarity",
     "slugify",
     "split_issue",
