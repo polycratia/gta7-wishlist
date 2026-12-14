@@ -45,6 +45,14 @@ from gta7_wishlist.reactions import (
 )
 from gta7_wishlist.search import Hit, Match, search
 from gta7_wishlist.similar import find_duplicates, similarity
+from gta7_wishlist.sources import (
+    Citation,
+    Source,
+    SourceReport,
+    host_of,
+    is_official,
+    review_sources,
+)
 from gta7_wishlist.tally import (
     BALLOT_LENGTH,
     IgnoredPick,
@@ -79,6 +87,7 @@ __all__ = [
     "AddressedWish",
     "Candidate",
     "Checked",
+    "Citation",
     "Dated",
     "Digest",
     "EchoModel",
@@ -97,6 +106,8 @@ __all__ = [
     "ReactionRow",
     "RejectedBallot",
     "Report",
+    "Source",
+    "SourceReport",
     "Standing",
     "StatusReport",
     "Summary",
@@ -114,6 +125,8 @@ __all__ = [
     "fetch_reactions",
     "filter_since",
     "find_duplicates",
+    "host_of",
+    "is_official",
     "load_all",
     "load_proposal",
     "load_update",
@@ -130,6 +143,7 @@ __all__ = [
     "render_markdown",
     "render_toml",
     "review",
+    "review_sources",
     "save_wishlist",
     "search",
     "similarity",
