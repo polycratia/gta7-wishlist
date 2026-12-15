@@ -53,6 +53,7 @@ from gta7_wishlist.sources import (
     is_official,
     review_sources,
 )
+from gta7_wishlist.tags import Tag, TagReport, review_tags, tag_key, with_tag
 from gta7_wishlist.tally import (
     BALLOT_LENGTH,
     IgnoredPick,
@@ -111,6 +112,8 @@ __all__ = [
     "Standing",
     "StatusReport",
     "Summary",
+    "Tag",
+    "TagReport",
     "Tracked",
     "TriageAnswer",
     "TriageError",
@@ -144,6 +147,7 @@ __all__ = [
     "render_toml",
     "review",
     "review_sources",
+    "review_tags",
     "save_wishlist",
     "search",
     "similarity",
@@ -151,9 +155,11 @@ __all__ = [
     "split_issue",
     "status_report",
     "summarize",
+    "tag_key",
     "tally",
     "tally_board",
     "triage",
     "validate",
+    "with_tag",
     "__version__",
 ]
