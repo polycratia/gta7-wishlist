@@ -14,7 +14,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import IO, Any, Sequence
 
-from gta7_wishlist import board, freshness, intake, mine, reactions, watch
+from gta7_wishlist import board, freshness, intake, mine, reactions, sources, watch
 from gta7_wishlist.digest import DIGEST_FILE, render_digest_markdown
 from gta7_wishlist.digest import digest as build_digest
 from gta7_wishlist.export import (
@@ -166,6 +166,13 @@ def _build_parser() -> argparse.ArgumentParser:
         "categories", parents=[common], help="every category with its count"
     )
     categories_command.set_defaults(handler=_run_categories)
+
+    sources_command = commands.add_parser(
+        "sources",
+        parents=[common],
+        help="where the evidence behind the wishlist comes from, by host",
+    )
+    sources_command.set_defaults(handler=_run_sources)
 
     intake_command = commands.add_parser(
         "intake", help="turn a suggestion filed as an issue into a proposal draft"
@@ -587,6 +594,56 @@ def _run_categories(args: argparse.Namespace, directory: Path, out: IO[str]) -> 
     width = max(len(name) for name in names)
     for name in names:
         print(f"{name:<{width}}  {counts.get(name, 0)}", file=out)
+    return 0
+
+
+def _run_sources(args: argparse.Namespace, directory: Path, out: IO[str]) -> int:
+    proposals, _ = _load(directory)
+    report = sources.review_sources(proposals)
+
+    hosts = len(report.sources)
+    print(
+        f"{report.wishes} {_plural(report.wishes, 'wish', 'wishes')} carry "
+        f"{report.links} {_plural(report.links, 'link')} across "
+        f"{hosts} {_plural(hosts, 'host')}, "
+        f"{report.official_links} of them official",
+        file=out,
+    )
+
+    for source in report.crowded:
+        print(
+            f"warning: {source.host} is cited by {len(source.wishes)} of the "
+            f"{report.wishes} wishes; one page going quiet takes that much of "
+            "the list with it",
+            file=out,
+        )
+
+    if report.sources:
+        counts = [
+            f"{len(source.wishes)} {_plural(len(source.wishes), 'wish', 'wishes')}  "
+            f"{source.links} {_plural(source.links, 'link')}"
+            for source in report.sources
+        ]
+        host_width = max(len(source.host) for source in report.sources)
+        count_width = max(len(text) for text in counts)
+
+        print("", file=out)
+        print("Hosts", file=out)
+        for source, count in zip(report.sources, counts):
+            mark = "  official" if source.official else ""
+            print(
+                f"  {source.host:<{host_width}}  {count:<{count_width}}  "
+                f"{_span(source)}{mark}",
+                file=out,
+            )
+            for wish_id in source.wishes:
+                print(f"      {wish_id}", file=out)
+
+    if report.unsourced:
+        print("", file=out)
+        print("Wishes with no source", file=out)
+        for wish_id in report.unsourced:
+            print(f"  {wish_id}", file=out)
     return 0
 
 
@@ -1115,6 +1172,20 @@ def _waited(row: watch.Tracked) -> str:
     if not row.since:
         return "no dated evidence"
     return f"{_days(row.days_open)} since {row.since}"
+
+
+def _span(source: sources.Source) -> str:
+    if not source.newest:
+        return "no dated evidence"
+    if source.newest == source.oldest:
+        return f"checked {source.newest}"
+    return f"checked {source.oldest} to {source.newest}"
+
+
+def _plural(count: int, singular: str, plural: str | None = None) -> str:
+    if count == 1:
+        return singular
+    return plural if plural is not None else f"{singular}s"
 
 
 def _days(count: int) -> str:

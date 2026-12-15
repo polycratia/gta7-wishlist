@@ -82,6 +82,17 @@ class SourceReport:
     def official_links(self) -> int:
         return sum(source.links for source in self.sources if source.official)
 
+    @property
+    def crowded(self) -> tuple[Source, ...]:
+        """The hosts cited by at least half the wishes, where more than one cites them."""
+        if self.wishes < 2:
+            return ()
+        return tuple(
+            source
+            for source in self.sources
+            if len(source.wishes) > 1 and len(source.wishes) * 2 >= self.wishes
+        )
+
 
 def review_sources(proposals: Iterable[Proposal]) -> SourceReport:
     """Group the evidence of every wish by the host it points at, widest first."""
