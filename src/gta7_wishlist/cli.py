@@ -14,7 +14,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import IO, Any, Sequence
 
-from gta7_wishlist import board, freshness, intake, mine, reactions, sources, watch
+from gta7_wishlist import board, freshness, intake, mine, reactions, sources, tags, watch
 from gta7_wishlist.digest import DIGEST_FILE, render_digest_markdown
 from gta7_wishlist.digest import digest as build_digest
 from gta7_wishlist.export import (
@@ -128,6 +128,9 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     list_command.add_argument("--category", metavar="C", help="keep one category")
     list_command.add_argument("--status", metavar="S", help="keep one status")
+    list_command.add_argument(
+        "--tag", metavar="T", help="keep one tag, in any spelling of it"
+    )
     list_command.set_defaults(handler=_run_list)
 
     show_command = commands.add_parser(
@@ -166,6 +169,13 @@ def _build_parser() -> argparse.ArgumentParser:
         "categories", parents=[common], help="every category with its count"
     )
     categories_command.set_defaults(handler=_run_categories)
+
+    tags_command = commands.add_parser(
+        "tags",
+        parents=[common],
+        help="every tag with the wishes carrying it, and the spellings of one tag",
+    )
+    tags_command.set_defaults(handler=_run_tags)
 
     sources_command = commands.add_parser(
         "sources",
@@ -384,8 +394,14 @@ def _run_list(args: argparse.Namespace, directory: Path, out: IO[str]) -> int:
         return _unknown_value("category", args.category, CATEGORIES, out)
     if args.status is not None and args.status not in STATUSES:
         return _unknown_value("status", args.status, STATUSES, out)
+    if args.tag is not None and not tags.tag_key(args.tag):
+        print("the tag is empty, there is nothing to keep", file=out)
+        return 2
 
     proposals, _ = _load(directory)
+    if args.tag is not None:
+        proposals = list(tags.with_tag(proposals, args.tag))
+
     rows = [
         (str(p.id), str(p.category), str(p.status), str(p.title))
         for p in proposals
@@ -594,6 +610,53 @@ def _run_categories(args: argparse.Namespace, directory: Path, out: IO[str]) -> 
     width = max(len(name) for name in names)
     for name in names:
         print(f"{name:<{width}}  {counts.get(name, 0)}", file=out)
+    return 0
+
+
+def _run_tags(args: argparse.Namespace, directory: Path, out: IO[str]) -> int:
+    proposals, _ = _load(directory)
+    report = tags.review_tags(proposals)
+
+    counted = len(report.tags)
+    print(
+        f"{report.wishes} {_plural(report.wishes, 'wish', 'wishes')} read, "
+        f"{counted} {_plural(counted, 'tag')} in use, "
+        f"{len(report.untagged)} with no tag",
+        file=out,
+    )
+
+    for variant in report.variants:
+        print(
+            "warning: "
+            + ", ".join(repr(name) for name in variant)
+            + " read as one tag; pick one spelling so a filter finds every wish",
+            file=out,
+        )
+
+    if report.tags:
+        counts = [
+            f"{len(tag.wishes)} {_plural(len(tag.wishes), 'wish', 'wishes')}"
+            for tag in report.tags
+        ]
+        name_width = max(len(tag.name) for tag in report.tags)
+        count_width = max(len(text) for text in counts)
+
+        print("", file=out)
+        print("Tags", file=out)
+        for tag, count in zip(report.tags, counts):
+            print(
+                f"  {tag.name:<{name_width}}  {count:<{count_width}}  "
+                f"{', '.join(tag.categories)}",
+                file=out,
+            )
+            for wish_id in tag.wishes:
+                print(f"      {wish_id}", file=out)
+
+    if report.untagged:
+        print("", file=out)
+        print("Wishes with no tag", file=out)
+        for wish_id in report.untagged:
+            print(f"  {wish_id}", file=out)
     return 0
 
 
