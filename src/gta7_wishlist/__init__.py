@@ -1,6 +1,14 @@
 """Community wishlist for the next Grand Theft Auto, grounded in GTA 6 evidence."""
 
 from gta7_wishlist.board import render_board, tally_board
+from gta7_wishlist.diff import (
+    Change,
+    FeedDiff,
+    Listed,
+    diff_feeds,
+    load_feed,
+    render_diff,
+)
 from gta7_wishlist.digest import (
     AddressedWish,
     Dated,
@@ -87,16 +95,19 @@ __all__ = [
     "STATUSES",
     "AddressedWish",
     "Candidate",
+    "Change",
     "Checked",
     "Citation",
     "Dated",
     "Digest",
     "EchoModel",
     "Evidence",
+    "FeedDiff",
     "FreshnessReport",
     "Hit",
     "IgnoredPick",
     "IssueReactions",
+    "Listed",
     "Match",
     "MergedSignal",
     "OpenAICompatModel",
@@ -122,6 +133,7 @@ __all__ = [
     "Wishlist",
     "WishlistError",
     "build_prompt",
+    "diff_feeds",
     "digest",
     "export_json",
     "export_llms_txt",
@@ -131,6 +143,7 @@ __all__ = [
     "host_of",
     "is_official",
     "load_all",
+    "load_feed",
     "load_proposal",
     "load_update",
     "load_updates",
@@ -140,6 +153,7 @@ __all__ = [
     "parse_answer",
     "parse_issue",
     "render_board",
+    "render_diff",
     "render_digest_markdown",
     "render_faq",
     "render_json",
