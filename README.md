@@ -38,6 +38,10 @@ What exists today:
 - `gta7_wishlist.watch` - `status_report(proposals, updates)` groups every wish
   into still open, addressed and declined, and `filter_since(report, date)`
   keeps only the updates recorded since a day.
+- `gta7_wishlist.matches` - `match_update(update, proposals)` scores the summary
+  of a GTA 6 title update against the open wishes with the same text score as
+  `gta7 similar`, so the wishes a patch may have addressed are read first, and
+  `match_all(updates, proposals)` does it for every recorded update.
 - `gta7_wishlist.digest` - `digest(proposals, tally_result, updates)` counts the
   whole wishlist into one structure, `render_digest_markdown(digest)` renders it
   as the public report, and `summarize(digest, model)` asks a model for the
@@ -501,6 +505,25 @@ no GTA 6 title update recorded since 2026-12-01
 that day, each with the wishes it addressed, so a patch can be read as a diff
 against the list. A wish that names an update nobody recorded is kept apart as a
 warning instead of counting as addressed.
+
+Reading a patch note against the wishes it may have touched is still a job for a
+person, and an update summary tends to use the words of the wishes it answers.
+`match_update(update, proposals)` scores that summary against every open wish
+with the same text score as `gta7 similar` and lists the closest first, with the
+wishes that already point at the update kept apart from the candidates:
+
+```python
+from gta7_wishlist import load_all, load_updates, match_update
+
+proposals = load_all("proposals")
+for update in load_updates("updates"):
+    for row in match_update(update, proposals).candidates:
+        print(f"{row.score:.2f}  {row.id}  {row.title}")
+```
+
+A score is a reading order and never a decision: `addressed_by` and
+`addressed_note` are still written by a person, because only the wish text says
+whether the patch covered the wish or only brushed past it.
 
 ## From an issue to a proposal
 

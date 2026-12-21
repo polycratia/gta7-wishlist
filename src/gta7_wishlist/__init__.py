@@ -23,6 +23,7 @@ from gta7_wishlist.export import export_json, export_llms_txt, render_json
 from gta7_wishlist.faq import render_faq
 from gta7_wishlist.freshness import DEFAULT_MAX_AGE, Checked, FreshnessReport, review
 from gta7_wishlist.intake import parse_issue, render_toml, slugify, split_issue
+from gta7_wishlist.matches import UpdateMatch, UpdateReport, match_all, match_update
 from gta7_wishlist.mine import (
     MAX_PICKS,
     Pick,
@@ -130,6 +131,8 @@ __all__ = [
     "TriageError",
     "TriageResult",
     "Update",
+    "UpdateMatch",
+    "UpdateReport",
     "Wishlist",
     "WishlistError",
     "build_prompt",
@@ -149,6 +152,8 @@ __all__ = [
     "load_updates",
     "load_wishlist",
     "local_candidates",
+    "match_all",
+    "match_update",
     "merge_signal",
     "parse_answer",
     "parse_issue",
