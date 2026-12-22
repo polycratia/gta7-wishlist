@@ -6,6 +6,9 @@ about what the game does. search() reads that sentence as plain terms, keeps
 the wishes that hold every one of them, and quotes the text around each hit, so
 an existing wish can be read before it is written a second time.
 
+Words inside double quotes are one term: "chapter select" finds the wishes that
+hold those words side by side, not every wish that mentions both somewhere.
+
 A hit in the title weighs more than one in the body, so the wish a word is
 about comes before the wish that mentions it in passing.
 """
@@ -25,6 +28,7 @@ FIELD_WEIGHTS = {"title": 3, "tags": 2, "problem": 1, "proposal": 1}
 FIELDS = tuple(FIELD_WEIGHTS)
 
 _SPACE = re.compile(r"\s+")
+_TERM = re.compile(r'"([^"]*)"|([^\s"]+)')
 
 
 @dataclass(frozen=True)
@@ -44,11 +48,15 @@ class Match:
 
 
 def terms(query: str) -> tuple[str, ...]:
-    """The query as lowercase terms, in the order written, without repeats."""
+    """The query as lowercase words and quoted phrases, in order, without repeats.
+
+    A quote that is never closed is dropped, and its words are read one by one.
+    """
     found: list[str] = []
-    for word in _SPACE.split(_text(query).strip().lower()):
-        if word and word not in found:
-            found.append(word)
+    for phrase, word in _TERM.findall(_text(query).lower()):
+        term = word or _collapse(phrase)
+        if term and term not in found:
+            found.append(term)
     return tuple(found)
 
 
@@ -72,8 +80,8 @@ def search(proposals: Iterable[Proposal], query: str) -> tuple[Match, ...]:
 
 def _field(proposal: Proposal, name: str) -> str:
     if name == "tags":
-        return ", ".join(_text(tag) for tag in proposal.tags)
-    return _text(getattr(proposal, name))
+        return _collapse(", ".join(_text(tag) for tag in proposal.tags))
+    return _collapse(_text(getattr(proposal, name)))
 
 
 def _match(proposal: Proposal, fields: dict[str, str], wanted: Sequence[str]) -> Match:
@@ -98,8 +106,7 @@ def _match(proposal: Proposal, fields: dict[str, str], wanted: Sequence[str]) ->
     )
 
 
-def _snippet(value: str, term: str) -> str:
-    body = _SPACE.sub(" ", value).strip()
+def _snippet(body: str, term: str) -> str:
     at = body.lower().find(term)
     if at < 0 or len(body) <= SNIPPET_WIDTH:
         return body
@@ -125,6 +132,10 @@ def _snippet(value: str, term: str) -> str:
             window = window[:space]
 
     return f"{head}{window.strip()}{tail}"
+
+
+def _collapse(value: str) -> str:
+    return _SPACE.sub(" ", value).strip()
 
 
 def _text(value: object) -> str:
